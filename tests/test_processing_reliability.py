@@ -50,8 +50,8 @@ def _install_optional_model_stubs() -> None:
 
 _install_optional_model_stubs()
 
-from app.brochureiq.routes import brochure as brochure_routes  # noqa: E402
-from app.brochureiq.services import ai_structure, image_extractor, ocr_pool  # noqa: E402
+from app.routes import brochure as brochure_routes  # noqa: E402
+from app.services import ai_structure, image_extractor, ocr_pool  # noqa: E402
 
 
 class OCRPartialFailureTests(unittest.IsolatedAsyncioTestCase):
@@ -323,11 +323,11 @@ class GeneratedArtifactCleanupTests(unittest.TestCase):
         async def run_test(image_path: str):
             with (
                 patch(
-                    "app.brochureiq.routes.brochure._save_upload",
+                    "app.routes.brochure._save_upload",
                     new=AsyncMock(return_value=(image_path, ".png")),
                 ),
                 patch(
-                    "app.brochureiq.routes.brochure.recognize_batch",
+                    "app.routes.brochure.recognize_batch",
                     new=AsyncMock(side_effect=RuntimeError("simulated OCR failure")),
                 ),
             ):

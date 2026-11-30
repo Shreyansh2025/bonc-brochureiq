@@ -39,10 +39,10 @@ def _install_optional_model_stubs() -> None:
 
 _install_optional_model_stubs()
 
-from app.brochureiq import models as brochure_models  # noqa: E402
-from app.brochureiq.routes import brochure as brochure_routes  # noqa: E402
-from app.shared import db as shared_db  # noqa: E402
-from app.shared.serialize import serialize_row  # noqa: E402
+from app import db as shared_db  # noqa: E402
+from app import models as brochure_models  # noqa: E402
+from app.routes import brochure as brochure_routes  # noqa: E402
+from app.serialize import serialize_row  # noqa: E402
 
 
 _METADATA = MetaData()

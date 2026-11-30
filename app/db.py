@@ -3,7 +3,7 @@ import os
 from sqlalchemy import MetaData, Table, create_engine
 from sqlalchemy.engine import URL, Engine
 
-from app.shared.logger import logger
+from app.logger import logger
 
 _engine: Engine | None = None
 metadata = MetaData()

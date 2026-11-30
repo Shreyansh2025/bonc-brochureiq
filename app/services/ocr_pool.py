@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytesseract
 from PIL import Image
 
-from app.shared.logger import logger
+from app.logger import logger
 
 WORKER_COUNT = int(os.getenv("OCR_WORKER_COUNT", "4"))
 

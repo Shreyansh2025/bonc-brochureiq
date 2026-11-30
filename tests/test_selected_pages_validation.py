@@ -40,7 +40,7 @@ def _install_optional_model_stubs() -> None:
 
 _install_optional_model_stubs()
 
-from app.brochureiq.routes.brochure import (  # noqa: E402
+from app.routes.brochure import (  # noqa: E402
     _normalize_selected_pages,
     _validate_selected_pages,
     process,
@@ -88,7 +88,7 @@ class SelectedPagesValidationTests(unittest.TestCase):
     def test_process_rejects_malformed_pdf_selection_before_saving_upload(self):
         async def call_process():
             with patch(
-                "app.brochureiq.routes.brochure._save_upload",
+                "app.routes.brochure._save_upload",
                 new=AsyncMock(side_effect=AssertionError("upload should not be saved")),
             ) as save_upload:
                 with self.assertRaises(HTTPException) as ctx:
@@ -106,15 +106,15 @@ class SelectedPagesValidationTests(unittest.TestCase):
         async def call_process(upload_path):
             with (
                 patch(
-                    "app.brochureiq.routes.brochure._save_upload",
+                    "app.routes.brochure._save_upload",
                     new=AsyncMock(return_value=(upload_path, ".png")),
                 ) as save_upload,
                 patch(
-                    "app.brochureiq.routes.brochure.recognize_batch",
+                    "app.routes.brochure.recognize_batch",
                     new=AsyncMock(return_value=[{"pageNumber": 1, "text": "sample"}]),
                 ),
                 patch(
-                    "app.brochureiq.routes.brochure.structure_text_with_ai",
+                    "app.routes.brochure.structure_text_with_ai",
                     new=AsyncMock(return_value={
                         "title": "Sample",
                         "description": "",
@@ -123,7 +123,7 @@ class SelectedPagesValidationTests(unittest.TestCase):
                         "products": [],
                     }),
                 ),
-                patch("app.brochureiq.routes.brochure._insert_brochure_sync", return_value=1),
+                patch("app.routes.brochure._insert_brochure_sync", return_value=1),
             ):
                 result = await process(
                     file=SimpleNamespace(filename="sample.png"),

@@ -16,13 +16,13 @@ from fastapi.responses import JSONResponse
 from PIL import Image
 from sqlalchemy import delete, insert, select, update
 
-from app.brochureiq.config import UPLOADS_DIR
-from app.shared.db import brochures_table, get_engine, products_table
-from app.shared.logger import logger
-from app.brochureiq.models import AdditionalSection, BrochureCreate, ProductCreate, UpdateProductImages
-from app.brochureiq.services.ai_structure import structure_text_with_ai
-from app.brochureiq.services.bg_remover import remove_background
-from app.brochureiq.services.image_extractor import (
+from app.config import UPLOADS_DIR
+from app.db import brochures_table, get_engine, products_table
+from app.logger import logger
+from app.models import AdditionalSection, BrochureCreate, ProductCreate, UpdateProductImages
+from app.services.ai_structure import structure_text_with_ai
+from app.services.bg_remover import remove_background
+from app.services.image_extractor import (
     EmbeddedImage,
     PageResult,
     build_image_pool,
@@ -33,9 +33,9 @@ from app.brochureiq.services.image_extractor import (
     generate_page_thumbnails,
     get_pdf_page_count,
 )
-from app.brochureiq.services.ocr_pool import recognize_batch
-from app.brochureiq.services.search_index_client import refresh_local_product_index
-from app.shared.serialize import json_col, serialize_row
+from app.services.ocr_pool import recognize_batch
+from app.services.search_index_client import refresh_local_product_index
+from app.serialize import json_col, serialize_row
 
 router = APIRouter()
 
@@ -591,7 +591,7 @@ async def process(
     if not category:
         raise HTTPException(status_code=400, detail="category is required")
 
-    from app.brochureiq.models import CATEGORIES
+    from app.models import CATEGORIES
     if category not in CATEGORIES:
         # Accept unknown categories gracefully in case the frontend sends a
         # custom value — clamp to "General" rather than hard-rejecting, so

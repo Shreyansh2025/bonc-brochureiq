@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.shared.serialize import json_col
+from app.serialize import json_col
 
 CATEGORIES = [
     "General",

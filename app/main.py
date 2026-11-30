@@ -1,8 +1,7 @@
 """Standalone BrochureIQ FastAPI application.
 
-This entry point intentionally does not register Search AI routes or start
-Search AI embedding/index tasks. The existing app/main.py remains unchanged as
-the combined-app rollback path during the staged migration.
+This entry point serves only BrochureIQ routes, media uploads, health probes,
+and background-removal warmup (Search AI lives in a separate service).
 """
 from __future__ import annotations
 
@@ -19,12 +18,12 @@ from fastapi.staticfiles import StaticFiles
 
 load_dotenv()
 
-from app.brochureiq.config import UPLOADS_DIR  # noqa: E402
-from app.shared.db import connect_sql_server  # noqa: E402
-from app.shared.logger import logger  # noqa: E402
-from app.brochureiq.routes.brochure import router as brochure_router  # noqa: E402
-from app.brochureiq.services.bg_remover import warm_up as warm_up_bg_remover  # noqa: E402
-from app.brochureiq.services.image_extractor import ensure_dir  # noqa: E402
+from app.config import UPLOADS_DIR  # noqa: E402
+from app.db import connect_sql_server  # noqa: E402
+from app.logger import logger  # noqa: E402
+from app.routes.brochure import router as brochure_router  # noqa: E402
+from app.services.bg_remover import warm_up as warm_up_bg_remover  # noqa: E402
+from app.services.image_extractor import ensure_dir  # noqa: E402
 
 
 _raw_port = os.getenv("PORT", "8003")
@@ -152,4 +151,4 @@ if __name__ == "__main__":
     import uvicorn
 
     logger.info("BrochureIQ listening on 127.0.0.1:%s", PORT)
-    uvicorn.run("app.brochure_main:app", host="127.0.0.1", port=PORT)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=PORT)

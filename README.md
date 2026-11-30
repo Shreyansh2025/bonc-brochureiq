@@ -22,26 +22,22 @@ Standalone FastAPI backend for **BrochureIQ** on [BONC Network](https://www.bonc
 bonc-brochureiq/
 ├── app/
 │   ├── __init__.py
-│   ├── brochure_main.py                 # Standalone FastAPI entrypoint (app.brochure_main:app)
-│   ├── brochureiq/
+│   ├── main.py                          # Standalone FastAPI entrypoint (app.main:app)
+│   ├── config.py                        # UPLOADS_DIR resolution
+│   ├── db.py                            # SQL Server engine pool & SQLAlchemy table reflection
+│   ├── logger.py                        # Structured stdout logger
+│   ├── models.py                        # Pydantic schemas, category list & row builders
+│   ├── serialize.py                     # SQL PascalCase/JSON -> camelCase API serializers
+│   ├── routes/
 │   │   ├── __init__.py
-│   │   ├── config.py                    # UPLOADS_DIR resolution
-│   │   ├── models.py                    # Pydantic schemas, category list & row builders
-│   │   ├── routes/
-│   │   │   ├── __init__.py
-│   │   │   └── brochure.py              # Brochure preview/process, bg-removal & product CRUD routes
-│   │   └── services/
-│   │       ├── __init__.py
-│   │       ├── ai_structure.py          # Groq LLM page-by-page product structuring
-│   │       ├── bg_remover.py            # Cached ONNX/rembg u2netp background removal
-│   │       ├── image_extractor.py       # PyMuPDF thumbnails, OCR renders, XObject extraction & crops
-│   │       ├── ocr_pool.py              # ThreadPoolExecutor wrapper for pytesseract
-│   │       └── search_index_client.py   # Internal HTTP client for Search AI index refresh
-│   └── shared/
+│   │   └── brochure.py                  # Brochure preview/process, bg-removal & product CRUD routes
+│   └── services/
 │       ├── __init__.py
-│       ├── db.py                        # SQL Server engine pool & SQLAlchemy table reflection
-│       ├── logger.py                    # Structured stdout logger
-│       └── serialize.py                 # SQL PascalCase/JSON -> camelCase API serializers
+│       ├── ai_structure.py              # Groq LLM page-by-page product structuring
+│       ├── bg_remover.py                # Cached ONNX/rembg u2netp background removal
+│       ├── image_extractor.py           # PyMuPDF thumbnails, OCR renders, XObject extraction & crops
+│       ├── ocr_pool.py                  # ThreadPoolExecutor wrapper for pytesseract
+│       └── search_index_client.py       # Internal HTTP client for Search AI index refresh
 ├── sql/
 │   ├── schema.sql                       # Initial table & index DDL
 │   └── migrations/
@@ -76,7 +72,7 @@ bonc-brochureiq/
 ├── .env.example                         # Placeholder environment configuration template
 ├── .gitignore
 ├── context.md                           # Architecture, boundary & session handoff context
-├── gunicorn-brochure.conf.py            # Production Gunicorn config (127.0.0.1:<PORT>, 1 worker)
+├── gunicorn.conf.py                     # Production Gunicorn config (127.0.0.1:<PORT>, 1 worker)
 ├── README.md
 ├── requirements.txt                     # BrochureIQ-only Python dependencies
 └── start.sh                             # Linux/Contabo Gunicorn startup script
@@ -145,10 +141,10 @@ bonc-brochureiq/
 
 ```bash
 # Direct module execution (binds to 127.0.0.1:${PORT:-8003})
-python -m app.brochure_main
+python -m app.main
 
 # Or with Uvicorn hot reload
-uvicorn app.brochure_main:app --host 127.0.0.1 --port 8003 --reload
+uvicorn app.main:app --host 127.0.0.1 --port 8003 --reload
 ```
 
 ### Production / Staging (Gunicorn on Linux / Contabo)
@@ -165,13 +161,13 @@ APP_ENV=staging PORT=8003 WEB_CONCURRENCY=1 \
   UPLOADS_DIR=/var/lib/bonc-brochureiq/uploads \
   SEARCH_INTERNAL_BASE_URL=http://127.0.0.1:8002 \
   SEARCH_INTERNAL_API_TOKEN='<shared-secret>' \
-  venv/bin/gunicorn -c gunicorn-brochure.conf.py app.brochure_main:app
+  venv/bin/gunicorn -c gunicorn.conf.py app.main:app
 ```
 
 ### Running Tests
 
 ```bash
-python -B -m unittest discover -s tests -v
+python -B -m unittest discover -s tests -t . -v
 ```
 
 ---

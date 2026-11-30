@@ -45,7 +45,7 @@ def _install_optional_model_stubs() -> None:
 
 _install_optional_model_stubs()
 
-from app.brochureiq.routes import brochure as brochure_routes  # noqa: E402
+from app.routes import brochure as brochure_routes  # noqa: E402
 
 
 class FakeUpload:

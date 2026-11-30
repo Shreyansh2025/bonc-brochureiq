@@ -4,7 +4,7 @@ const rawApiBase =
 
 export const API_BASE_URL = rawApiBase.replace(/\/+$/, "");
 
-/** Matches app/brochureiq/models.py CATEGORIES exactly */
+/** Matches app/models.py CATEGORIES exactly */
 export const BROCHURE_CATEGORIES = [
   "General",
   "Medical",
@@ -23,7 +23,7 @@ export const BROCHURE_CATEGORIES = [
 
 export type BrochureCategory = (typeof BROCHURE_CATEGORIES)[number];
 
-/** Backend validation limits mirrored from app/brochureiq/routes/brochure.py */
+/** Backend validation limits mirrored from app/routes/brochure.py */
 export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 export const MAX_IMAGES_PER_PRODUCT = 5;
 export const MAX_PDF_PAGES = 100;
@@ -132,7 +132,7 @@ export interface ProductRecord {
   createdDate: string | null;
 }
 
-/** Matches app/brochureiq/models.py ProductCreate */
+/** Matches app/models.py ProductCreate */
 export interface ProductCreatePayload {
   productName: string;
   category: string;

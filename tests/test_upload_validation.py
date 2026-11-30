@@ -45,7 +45,7 @@ def _install_optional_model_stubs() -> None:
 
 _install_optional_model_stubs()
 
-from app.brochureiq.routes.brochure import (  # noqa: E402
+from app.routes.brochure import (  # noqa: E402
     MAX_IMAGE_DIMENSION,
     MAX_PDF_PAGES,
     MAX_RENDERED_PAGE_DIMENSION,
@@ -140,7 +140,7 @@ class UploadValidationTests(unittest.TestCase):
 
     def test_save_upload_removes_corrupted_file_after_validation_failure(self):
         async def run_test(temp_dir):
-            with patch("app.brochureiq.routes.brochure.UPLOADS_DIR", temp_dir):
+            with patch("app.routes.brochure.UPLOADS_DIR", temp_dir):
                 with self.assertRaises(HTTPException) as ctx:
                     await _save_upload(FakeUpload("bad.png", [b"not a PNG"]))
             self.assertEqual(ctx.exception.status_code, 400)
@@ -152,8 +152,8 @@ class UploadValidationTests(unittest.TestCase):
     def test_save_upload_enforces_size_cap_and_removes_partial_file(self):
         async def run_test(temp_dir):
             with (
-                patch("app.brochureiq.routes.brochure.UPLOADS_DIR", temp_dir),
-                patch("app.brochureiq.routes.brochure.MAX_FILE_SIZE", 3),
+                patch("app.routes.brochure.UPLOADS_DIR", temp_dir),
+                patch("app.routes.brochure.MAX_FILE_SIZE", 3),
             ):
                 with self.assertRaises(HTTPException) as ctx:
                     await _save_upload(FakeUpload("too-large.png", [b"1234"]))
@@ -166,7 +166,7 @@ class UploadValidationTests(unittest.TestCase):
 
     def test_save_upload_accepts_valid_image_and_returns_path_and_extension(self):
         async def run_test(temp_dir, data):
-            with patch("app.brochureiq.routes.brochure.UPLOADS_DIR", temp_dir):
+            with patch("app.routes.brochure.UPLOADS_DIR", temp_dir):
                 path, ext = await _save_upload(FakeUpload("valid.png", [data]))
             self.assertEqual(ext, ".png")
             self.assertTrue(Path(path).is_file())
@@ -180,11 +180,11 @@ class UploadValidationTests(unittest.TestCase):
         async def run_test(image_path):
             with (
                 patch(
-                    "app.brochureiq.routes.brochure._save_upload",
+                    "app.routes.brochure._save_upload",
                     new=AsyncMock(return_value=(image_path, ".png")),
                 ),
                 patch(
-                    "app.brochureiq.routes.brochure.recognize_batch",
+                    "app.routes.brochure.recognize_batch",
                     new=AsyncMock(side_effect=RuntimeError("internal-secret-value")),
                 ),
             ):
@@ -214,7 +214,7 @@ class UploadValidationTests(unittest.TestCase):
 
     def test_remove_background_upload_applies_size_limit(self):
         async def run_test():
-            with patch("app.brochureiq.routes.brochure.MAX_FILE_SIZE", 3):
+            with patch("app.routes.brochure.MAX_FILE_SIZE", 3):
                 with self.assertRaises(HTTPException) as ctx:
                     await _read_limited_image_upload(FakeUpload("image.png", [b"1234"]))
             self.assertEqual(ctx.exception.status_code, 400)

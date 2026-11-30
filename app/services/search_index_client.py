@@ -11,7 +11,7 @@ import uuid
 
 import httpx
 
-from app.shared.logger import logger
+from app.logger import logger
 
 REFRESH_PATH = "/internal/v1/indexes/local-products/refresh"
 ALLOWED_REASONS = {"products_saved", "product_deleted"}

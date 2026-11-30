@@ -1,0 +1,1 @@
+"""BrochureIQ FastAPI route modules."""

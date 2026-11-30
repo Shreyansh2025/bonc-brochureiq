@@ -6,7 +6,7 @@ from typing import Any, TypedDict
 
 import httpx
 
-from app.shared.logger import logger
+from app.logger import logger
 
 DEFAULT_GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"

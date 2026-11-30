@@ -3,7 +3,7 @@ import os
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from app.brochureiq.services import search_index_client
+from app.services import search_index_client
 
 
 class FakeResponse:

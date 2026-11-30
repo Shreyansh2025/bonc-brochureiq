@@ -26,11 +26,11 @@ echo "[start.sh] Starting BONC BrochureIQ on 127.0.0.1:${PORT:-8003} with ${WEB_
 if [ -x "$SCRIPT_DIR/venv/bin/gunicorn" ]; then
   # shellcheck disable=SC1091
   source "$SCRIPT_DIR/venv/bin/activate"
-  exec "$SCRIPT_DIR/venv/bin/gunicorn" -c gunicorn-brochure.conf.py app.brochure_main:app
+  exec "$SCRIPT_DIR/venv/bin/gunicorn" -c gunicorn.conf.py app.main:app
 elif [ -x "$SCRIPT_DIR/.venv/bin/gunicorn" ]; then
   # shellcheck disable=SC1091
   source "$SCRIPT_DIR/.venv/bin/activate"
-  exec "$SCRIPT_DIR/.venv/bin/gunicorn" -c gunicorn-brochure.conf.py app.brochure_main:app
+  exec "$SCRIPT_DIR/.venv/bin/gunicorn" -c gunicorn.conf.py app.main:app
 else
-  exec gunicorn -c gunicorn-brochure.conf.py app.brochure_main:app
+  exec gunicorn -c gunicorn.conf.py app.main:app
 fi
