@@ -3,7 +3,7 @@
 Last updated: 2026-11-30  
 Extracted from: `D:\Study\Internships\Costipro\Project\BONC_Project_stage_audit` (`py-backend/`)  
 Target repository: `D:\Study\Internships\Costipro\Project\bonc-brochureiq`  
-Status: **Ready for standalone deployment and frontend integration**
+Status: **Standalone backend + React/Vite/TypeScript/Tailwind CSS frontend ready**
 
 ---
 
@@ -87,3 +87,19 @@ Status: **Ready for standalone deployment and frontend integration**
 2. **Schema Cleanup:** Removed unused `BusinessSearchResult`, `ProductSearchResult`, `PaginationMeta`, and `UnifiedSearchResponse` from `app/brochureiq/models.py`.
 3. **Configurable Groq & Resilience:** `GROQ_API_URL`, `GROQ_MODEL`, and `GROQ_PAGE_DELAY_SEC` (default `0.2s`) are environment-configurable, replacing the fixed `3s` inter-page sleep; transient/rate-limit responses (`429`, `5xx`, `httpx.TransportError`) use exponential backoff and honor numeric `Retry-After` headers.
 4. **Deployment Readiness:** All Search AI routes, indexes, B2B tables, and legacy compatibility shims are removed. Populate `.env` from `.env.example` (including an absolute persistent `UPLOADS_DIR`, SQL Server credentials, `GROQ_API_KEY`, and optional `SEARCH_INTERNAL_*`), run `sql/schema.sql` (or migrations), and launch via `./start.sh` or `gunicorn -c gunicorn-brochure.conf.py app.brochure_main:app` behind Nginx (`127.0.0.1:8003`).
+
+---
+
+## 6. Standalone Frontend (`frontend/`)
+
+- **Stack & Conventions:** React 19.1, Vite 7.3, TypeScript 5.9 (`strict: true`), Tailwind CSS v4 (`@tailwindcss/vite`), and `lucide-react` — matching `BONC_Search_Admin/frontend` React/Vite/TS conventions while adopting `boncnetwork.com`'s exact color tokens (`#1f5dac` brand blue, `#1a4f94` hover, `#2f74c9` light, `#eaf3ff` soft tint, `#fe610c` accent orange, Manrope/Inter typography). Note: `package.json` pins `overrides.rollup = "4.68.1"` to match `BONC_Search_Admin` and avoid Windows Smart App Control blocking `rollup@4.69.1` native `.node` binaries.
+- **Vendor UX Integration Point:** Modeled on `boncnetwork.com`'s collapsible brand-blue **Business** sidebar (`Dashboard`, `My Products`), placing **Import Brochure** ("Add Brochure / Import Catalog") directly inside the **Business Catalog** navigation shell, as a primary CTA inside **My Products** and the sticky header, and as the hero workflow inside **Dashboard**, paired with **Brochure History** and **Background Studio**.
+- **Verified Backend API Mapping (`frontend/src/lib/brochure-api.ts`, `VITE_API_BASE_URL` default `http://127.0.0.1:8003`):**
+  - `GET /health/ready`: Live header readiness indicator showing database, uploads, and `rembg` background-removal warmup status.
+  - `POST /api/preview` + `GET /api/uploads/{filename}`: Uploads PDF/image brochures (validated client-side for `.pdf/.jpg/.jpeg/.png` and 50 MB limit) and renders interactive selectable page thumbnails with quick page-range input (`1-3, 5`) and lightbox zoom. Source `File` stays in client memory between preview and extraction because the backend deletes source PDFs immediately after preview.
+  - `POST /api/process`: Submits `file`, `category` (from the 13 `CATEGORIES` in `app/brochureiq/models.py`), and optional `selectedPages` JSON integer array for PDFs; renders multi-stage extraction progress and error recovery, then loads editable product drafts plus the `imagePool` (`embedded` + `page` assets).
+  - `POST /api/remove-background`: Exposed in three places — 1-click cleanup on extracted product images (fetching the `/api/uploads/...` asset as a `File`), 1-click/upload cleanup inside `ProductDetailDrawer`, and the standalone **Background Studio** with Before/After transparency checkerboard preview and direct attach to saved products.
+  - `POST /api/products`: Maps reviewed drafts (`name` -> `productName`, specs, features, up to 5 relative `/api/uploads/...` images, `sourceFileName`, `imagePath`) to save selected items to SQL Server.
+  - `GET /api/products`, `GET /api/products/{id_or_slug}`, `PATCH /api/products/{product_id}`, `DELETE /api/products/{product_id}`: Full **My Products** catalog grid/table, direct ID/slug lookup & hash deep-linking (`#/products/:idOrSlug`), photo curation/reordering/background cleanup (`PATCH` up to 5 images), and confirmed deletion.
+  - `GET /api/brochures` & `DELETE /api/brochures/{brochure_id}`: **Brochure History** list and detail drawer (displaying complete brochure fields returned by `GET /api/brochures` — summary, extracted page images, specifications, additional sections, collapsible OCR text, and linked saved products — since no separate `GET /api/brochures/{id}` route exists in `brochure.py`).
+- **Build & Run Commands:** From `frontend/`: `npm install`, `npm run dev` (`http://127.0.0.1:5176`), `npm run typecheck`, `npm run build` (`dist/`), `npm run preview` (`http://127.0.0.1:4176`).

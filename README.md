@@ -47,6 +47,30 @@ bonc-brochureiq/
 │   └── migrations/
 │       ├── 001_add_product_model_description.sql
 │       └── 002_add_image_and_slug_columns.sql
+├── frontend/                            # Standalone React 19 + Vite + TypeScript + Tailwind CSS UI
+│   ├── src/
+│   │   ├── App.tsx                      # Hash-routed BONC Business Catalog workspace
+│   │   ├── index.css                    # Tailwind CSS v4 + BONC brand tokens (#1f5dac, #eaf3ff, #fe610c)
+│   │   ├── lib/
+│   │   │   ├── brochure-api.ts          # Typed BrochureIQ REST client (VITE_API_BASE_URL)
+│   │   │   └── format.ts                # Date, byte, and PDF page-range parser helpers
+│   │   └── components/
+│   │       ├── AppShell.tsx             # BONC topbar + collapsible brand-blue Business sidebar
+│   │       ├── OverviewPage.tsx         # Business Catalog dashboard & Brochure import hero
+│   │       ├── BrochureImportPage.tsx   # 3-step Upload/Preview -> AI Extract/Review -> Save flow
+│   │       ├── ExtractedProductCard.tsx # Inline editor, image pool picker & 1-click BG cleanup
+│   │       ├── ProductsPage.tsx         # My Products catalog grid/table + ID/slug lookup
+│   │       ├── ProductDetailDrawer.tsx  # GET /api/products/{id_or_slug}, PATCH images & DELETE
+│   │       ├── BrochuresPage.tsx        # Brochure history list, detail drawer & DELETE
+│   │       ├── BackgroundStudioPage.tsx # Standalone rembg studio + attach to saved products
+│   │       ├── ConfirmDialog.tsx        # Reusable destructive confirmation modal
+│   │       └── ImageLightbox.tsx        # Fullscreen page/photo zoom viewer
+│   ├── .env.example                     # VITE_API_BASE_URL=http://127.0.0.1:8003
+│   ├── .gitignore
+│   ├── index.html
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── vite.config.ts
 ├── tests/                               # Unit & regression test suite (unittest)
 ├── uploads/                             # Default local public media mount (/api/uploads)
 ├── .env.example                         # Placeholder environment configuration template
@@ -149,6 +173,51 @@ APP_ENV=staging PORT=8003 WEB_CONCURRENCY=1 \
 ```bash
 python -B -m unittest discover -s tests -v
 ```
+
+---
+
+## Frontend (`frontend/`)
+
+Standalone **React 19 + Vite 7 + TypeScript + Tailwind CSS v4** frontend modeled after [boncnetwork.com](https://www.boncnetwork.com/)'s vendor **Business** workspace (white topbar with rounded search pill + collapsible `#1f5dac` brand-blue sidebar) and `BONC_Search_Admin` frontend conventions.
+
+### Where the Brochure Flow Is Integrated
+
+On `boncnetwork.com`, vendors manage their storefront inside the collapsible brand-blue **Business** sidebar (`Dashboard` `/business-dashboard` and `My Products` `/product-listings`). BrochureIQ's **"Add Brochure / Import Catalog"** experience is integrated naturally into that exact vendor catalog workflow:
+
+- **Business Sidebar (`Import Brochure`)**: Dedicated entry directly adjacent to **Dashboard** and **My Products**, alongside **Brochure History** and **Background Studio**.
+- **My Products (`Import from Brochure` CTA)**: Primary action button in the catalog header so vendors can bulk-import structured products from PDF/image brochures instead of entering listings manually.
+- **Business Dashboard (`Add Brochures & Import Your Product Catalog`)**: Hero workflow card showing live product/brochure counts, active categories, and `rembg` readiness.
+- **Top Header Bar (`+ Import Brochure`)**: Persistent quick-launch CTA plus live backend readiness indicator (`GET /health/ready`) and global catalog search.
+
+### Frontend Prerequisites & Setup
+
+- **Node.js** 20+ (verified with Node 24 / npm 11)
+
+1. **Install dependencies:**
+   ```bash
+   cd frontend
+   npm install
+   ```
+
+2. **Configure environment variables (optional — defaults to `http://127.0.0.1:8003`):**
+   ```bash
+   cp .env.example .env.local        # Windows PowerShell: Copy-Item .env.example .env.local
+   ```
+
+   | Variable | Default | Description |
+   |---|---|---|
+   | `VITE_API_BASE_URL` | `http://127.0.0.1:8003` | Base URL of the running BrochureIQ FastAPI backend. |
+   | `VITE_BASE_PATH` | `./` | Public base path for static builds behind a reverse proxy. |
+   | `VITE_PORT` | `5176` | Local Vite dev server port (`http://127.0.0.1:5176`). |
+   | `VITE_PREVIEW_PORT` | `4176` | Local Vite preview server port (`http://127.0.0.1:4176`). |
+
+3. **Run or build the frontend:**
+   ```bash
+   npm run dev        # Start Vite dev server on http://127.0.0.1:5176
+   npm run typecheck  # Run strict TypeScript check (tsc --noEmit)
+   npm run build      # Typecheck + production bundle in frontend/dist/
+   npm run preview    # Serve production build locally on http://127.0.0.1:4176
+   ```
 
 ---
 

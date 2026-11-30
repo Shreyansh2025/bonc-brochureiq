@@ -1,0 +1,87 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap");
+@import "tailwindcss";
+
+@theme {
+  /* BONC Network authentic brand palette (verified from boncnetwork.com & BONC_Search_Admin) */
+  --color-brand: #1f5dac;
+  --color-brand-hover: #1a4f94;
+  --color-brand-light: #2f74c9;
+  --color-brand-soft: #eaf3ff;
+  --color-brand-border: #cfe1fb;
+
+  --color-bonc-orange: #fe610c;
+  --color-bonc-green: #488b61;
+  --color-bonc-green-dark: #2e5c51;
+
+  --color-ink: #171717;
+  --color-heading: #141414;
+  --color-muted: #5f6b7c;
+  --color-page: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-line: #dfe5f0;
+
+  --color-ok: #067647;
+  --color-ok-bg: #ecfdf3;
+  --color-warn: #9a5b00;
+  --color-warn-bg: #fff6e5;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Transparency checkerboard for background-removed PNG previews */
+.bg-checkerboard {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e7edf5 25%, transparent 25%),
+    linear-gradient(-45deg, #e7edf5 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e7edf5 75%),
+    linear-gradient(-45deg, transparent 75%, #e7edf5 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
+/* Subtle custom scrollbars for sidebar & side panels */
+.scrollbar-subtle::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
