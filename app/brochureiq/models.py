@@ -1,6 +1,6 @@
 import re
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -125,66 +125,3 @@ def slugify(text: str | None, fallback: str = "") -> str:
     if slug:
         return slug
     return f"product-{fallback}" if fallback else "product"
-
-
-# ─── Unified search response shapes ────────────────────────────────────────
-# Both /search/companies and /search/products already return dicts shaped
-# by serialize_row() (see app/utils/serialize.py) plus a few fields the
-# search-scoring code bolts on (matchType, matchPercentage, matchedKeyword).
-# These two models describe that combined shape for the unified /search
-# endpoint, tagged with `type` so the frontend knows which card layout to
-# use, and with `image`/`slug` always populated (never null) so the
-# frontend doesn't need per-field null-checks.
-
-class BusinessSearchResult(BaseModel):
-    type: Literal["business"] = "business"
-    id: str | int | None = Field(default=None, alias="_id")
-    businessName: str | None = None
-    categoryId: str | None = None
-    businessSlug: str | None = None
-    tagline: str | None = None
-    description: str | None = None
-    address1: str | None = None
-    city: str | None = None
-    state: str | None = None
-    country: str | None = None
-    pincode: str | None = None
-    image: str | None = None
-    matchType: str | None = None
-    matchPercentage: float | None = None
-    matchedKeyword: str | None = None
-
-    model_config = {"populate_by_name": True}
-
-
-class ProductSearchResult(BaseModel):
-    type: Literal["product"] = "product"
-    id: str | int | None = Field(default=None, alias="_id")
-    productName: str | None = None
-    slug: str = ""
-    categoryName: str | None = None
-    brandName: str | None = None
-    businessName: str | None = None
-    description: str | None = None
-    minPrice: Any = None
-    maxPrice: Any = None
-    image: str | None = None
-    matchType: str | None = None
-    matchPercentage: float | None = None
-    matchedKeyword: str | None = None
-
-    model_config = {"populate_by_name": True}
-
-
-class PaginationMeta(BaseModel):
-    current_page: int
-    limit: int
-    total_results: int
-    total_pages: int
-    has_next: bool
-    has_previous: bool
-
-
-class UnifiedSearchResponse(BaseModel):
-    results: list[dict[str, Any]]
-    pagination: PaginationMeta

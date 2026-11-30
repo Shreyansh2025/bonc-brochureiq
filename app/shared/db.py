@@ -14,8 +14,6 @@ metadata = MetaData()
 # column list maintained in two places.
 brochures: Table | None = None
 products: Table | None = None
-b2b_companies: Table | None = None
-b2b_products: Table | None = None
 
 
 def build_engine_url() -> str | URL:
@@ -69,10 +67,9 @@ def build_engine_url() -> str | URL:
 
 
 def connect_sql_server() -> None:
-    """Connects to SQL Server and reflects the four tables (Brochures,
-    Products, B2BCompanies, B2BProducts) created by sql/schema.sql. Call
-    once at startup."""
-    global _engine, brochures, products, b2b_companies, b2b_products
+    """Connects to SQL Server and reflects the BrochureIQ tables (Brochures
+    and Products) created by sql/schema.sql. Call once at startup."""
+    global _engine, brochures, products
 
     if _engine is not None:
         return
@@ -95,15 +92,15 @@ def connect_sql_server() -> None:
             pool_recycle=1800, # Recycle connections every 30 min (avoids stale)
         )
         with _engine.connect() as conn:
-            metadata.reflect(bind=conn, only=["Brochures", "Products", "B2BCompanies", "B2BProducts"])
+            metadata.reflect(bind=conn, only=["Brochures", "Products"])
         brochures = metadata.tables["Brochures"]
         products = metadata.tables["Products"]
-        b2b_companies = metadata.tables["B2BCompanies"]
-        b2b_products = metadata.tables["B2BProducts"]
         logger.info("SQL Server connected")
     except Exception as err:
         logger.error(f"SQL Server connection error: {err}")
         _engine = None
+        brochures = None
+        products = None
         raise
 
 
@@ -123,15 +120,3 @@ def products_table() -> Table:
     if products is None:
         raise RuntimeError("SQL Server is not connected yet")
     return products
-
-
-def b2b_companies_table() -> Table:
-    if b2b_companies is None:
-        raise RuntimeError("SQL Server is not connected yet")
-    return b2b_companies
-
-
-def b2b_products_table() -> Table:
-    if b2b_products is None:
-        raise RuntimeError("SQL Server is not connected yet")
-    return b2b_products

@@ -8,8 +8,15 @@ import httpx
 
 from app.shared.logger import logger
 
-GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "openai/gpt-oss-120b"
+DEFAULT_GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+DEFAULT_GROQ_PAGE_DELAY_SEC = 0.2
+MAX_RETRIES_PER_PAGE = 3
+BASE_RETRY_DELAY_SEC = 1.0
+MAX_BACKOFF_SEC = 30.0
+
+GROQ_API_URL = os.getenv("GROQ_API_URL", "").strip() or DEFAULT_GROQ_API_URL
+GROQ_MODEL = os.getenv("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL
 
 PAGE_PATTERN = re.compile(r"---\s*PAGE\s+(\d+)\s*---", re.IGNORECASE)
 
@@ -55,6 +62,62 @@ class ExtractedProduct(TypedDict):
     imageRegion: str | None
 
 
+class _RetryableGroqError(RuntimeError):
+    """Transient Groq API failure eligible for exponential backoff retry."""
+
+    def __init__(self, message: str, retry_after: float | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def _get_groq_api_url() -> str:
+    return os.getenv("GROQ_API_URL", "").strip() or DEFAULT_GROQ_API_URL
+
+
+def _get_groq_model() -> str:
+    return os.getenv("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL
+
+
+def _get_page_delay_sec() -> float:
+    raw = os.getenv("GROQ_PAGE_DELAY_SEC")
+    if raw is None or not raw.strip():
+        return DEFAULT_GROQ_PAGE_DELAY_SEC
+    try:
+        delay = float(raw.strip())
+    except ValueError:
+        logger.warning("Invalid GROQ_PAGE_DELAY_SEC=%r; using %ss", raw, DEFAULT_GROQ_PAGE_DELAY_SEC)
+        return DEFAULT_GROQ_PAGE_DELAY_SEC
+    if delay < 0:
+        logger.warning("Negative GROQ_PAGE_DELAY_SEC=%r; using %ss", raw, DEFAULT_GROQ_PAGE_DELAY_SEC)
+        return DEFAULT_GROQ_PAGE_DELAY_SEC
+    return delay
+
+
+def _parse_retry_after(response: Any) -> float | None:
+    headers = getattr(response, "headers", None)
+    if headers is None or not hasattr(headers, "get"):
+        return None
+    raw = headers.get("Retry-After")
+    if raw is None:
+        raw = headers.get("retry-after")
+    if not isinstance(raw, (str, int, float)):
+        return None
+    try:
+        seconds = float(str(raw).strip())
+    except ValueError:
+        return None
+    if seconds < 0:
+        return 0.0
+    return min(seconds, MAX_BACKOFF_SEC)
+
+
+def _compute_backoff(attempt: int, retry_after: float | None) -> float:
+    exponential = min(BASE_RETRY_DELAY_SEC * (2 ** attempt), MAX_BACKOFF_SEC)
+    if retry_after is not None:
+        return min(max(exponential, retry_after), MAX_BACKOFF_SEC)
+    return exponential
+
+
 async def structure_text_with_ai(raw_text: str) -> dict[str, Any]:
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
@@ -64,31 +127,22 @@ async def structure_text_with_ai(raw_text: str) -> dict[str, Any]:
         raise RuntimeError("Insufficient text for AI structuring")
 
     # Split strictly page by page to keep token payload tiny and safe from rate limits
-    pages = raw_text.split("--- PAGE")
-    logger.info(f"AI structuring total pages: {len(pages) - 1}")
+    pages = [page_content for page_content in raw_text.split("--- PAGE") if page_content.strip()]
+    logger.info(f"AI structuring total pages: {len(pages)}")
 
+    page_delay = _get_page_delay_sec()
     all_products: list[ExtractedProduct] = []
 
     async with httpx.AsyncClient(timeout=60) as client:
         for i, page_content in enumerate(pages):
-            if not page_content.strip():
-                continue
-
             page_text = f"--- PAGE {page_content}"
 
-            try:
-                chunk_products = await _process_chunk(client, page_text, api_key)
-                if chunk_products:
-                    all_products.extend(chunk_products)
-            except Exception as err:
-                logger.error(f"Page {i} AI processing failed: {err}")
-                # If hit with a rate limit, pause a bit longer to let Groq cool down
-                if "429" in str(err):
-                    await asyncio.sleep(6)
+            chunk_products = await _process_page_with_retry(client, page_text, api_key, page_index=i + 1)
+            if chunk_products:
+                all_products.extend(chunk_products)
 
-            # Mandatory safety delay between every single page
-            if i < len(pages) - 1:
-                await asyncio.sleep(3)
+            if i < len(pages) - 1 and page_delay > 0:
+                await asyncio.sleep(page_delay)
 
     if not all_products:
         raise RuntimeError("AI structuring returned no products")
@@ -97,17 +151,44 @@ async def structure_text_with_ai(raw_text: str) -> dict[str, Any]:
     return _build_structured_response(deduped)
 
 
+async def _process_page_with_retry(
+    client: httpx.AsyncClient, page_text: str, api_key: str, *, page_index: int
+) -> list[ExtractedProduct]:
+    for attempt in range(MAX_RETRIES_PER_PAGE + 1):
+        try:
+            return await _process_chunk(client, page_text, api_key)
+        except (_RetryableGroqError, httpx.TransportError) as err:
+            if attempt >= MAX_RETRIES_PER_PAGE:
+                logger.error("Page %s AI processing failed after retries: %s", page_index, err)
+                return []
+            retry_after = err.retry_after if isinstance(err, _RetryableGroqError) else None
+            delay = _compute_backoff(attempt, retry_after)
+            logger.warning(
+                "Page %s AI request transient failure (%s); retrying in %.2fs (attempt %s/%s)",
+                page_index,
+                err,
+                delay,
+                attempt + 1,
+                MAX_RETRIES_PER_PAGE,
+            )
+            await asyncio.sleep(delay)
+        except Exception as err:
+            logger.error("Page %s AI processing failed: %s", page_index, err)
+            return []
+    return []
+
+
 async def _process_chunk(
     client: httpx.AsyncClient, chunk_text: str, api_key: str
 ) -> list[ExtractedProduct]:
     response = await client.post(
-        GROQ_API_URL,
+        _get_groq_api_url(),
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
         json={
-            "model": GROQ_MODEL,
+            "model": _get_groq_model(),
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {
@@ -121,9 +202,15 @@ async def _process_chunk(
         },
     )
 
-    if response.status_code >= 400:
+    if response.status_code == 429 or response.status_code >= 500:
         # Do not include the provider's response body in exceptions or logs.
         # Error bodies are external content and may contain sensitive details.
+        raise _RetryableGroqError(
+            f"Groq API request failed with HTTP {response.status_code}",
+            retry_after=_parse_retry_after(response),
+        )
+
+    if response.status_code >= 400:
         raise RuntimeError(f"Groq API request failed with HTTP {response.status_code}")
 
     data = response.json()

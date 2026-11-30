@@ -11,7 +11,7 @@ Standalone FastAPI backend for **BrochureIQ** on [BONC Network](https://www.bonc
 - **Brochure Preview (`POST /api/preview`)** — Validates PDF/image uploads (extension, magic/format verification, 50 MB size cap, page count & pixel bounds), stores source PDFs in request-scoped private storage outside `/api/uploads`, and renders JPEG page thumbnails.
 - **OCR + AI Catalog Extraction (`POST /api/process`)** — Renders selected PDF pages at lossless 3.0x scale, extracts embedded XObject product photos with quadrant positions, runs multi-threaded Tesseract OCR (`ocr_pool.py`), structures product listings page-by-page with Groq (`ai_structure.py`) or heuristic fallback, and pairs each product with its best region-matched photo plus a global `imagePool`.
 - **Background Removal (`POST /api/remove-background`)** — Runs cached `u2netp` ONNX segmentation (`rembg`) warmed up at service startup, downscaling oversized inputs (`<= 1500px`) for predictable CPU latency.
-- **Brochure History & Product Library** — CRUD endpoints over SQL Server `Brochures` and `Products` tables (with `B2BProducts` slug fallback on detail lookup) and sanitized public error responses.
+- **Brochure History & Product Library** — CRUD endpoints over SQL Server `Brochures` and `Products` tables with sanitized public error responses.
 - **Health Probes** — Legacy `/api/healthz` compatibility plus `/health/live` and `/health/ready` checks.
 
 ---
@@ -105,6 +105,9 @@ bonc-brochureiq/
 | `UPLOADS_DIR` | `./uploads` | Writable directory mounted at `/api/uploads` for generated previews, crops, and uploaded images. |
 | `PRIVATE_PDF_UPLOAD_DIR` | `<tempdir>/bonc_brochureiq_private_uploads` | Temporary private directory for source PDFs (must reside **outside** `UPLOADS_DIR`). |
 | `GROQ_API_KEY` | — | Groq API key for LLM product structuring (falls back to heuristic parser when unset or unavailable). |
+| `GROQ_API_URL` | `https://api.groq.com/openai/v1/chat/completions` | Chat completions endpoint URL for Groq or compatible provider. |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | LLM model identifier used for page-by-page product structuring. |
+| `GROQ_PAGE_DELAY_SEC` | `0.2` | Optional delay in seconds between non-empty PDF pages (`0` disables inter-page sleep; exponential backoff handles `429`/5xx retries). |
 | `OCR_WORKER_COUNT` | `4` | Thread pool size for concurrent page OCR. |
 | `TESSERACT_CMD` | Auto-detected | Optional explicit path to the `tesseract` executable. |
 | `SEARCH_INTERNAL_BASE_URL` | `""` | Base URL for Search AI internal API (e.g., `http://127.0.0.1:8002`). |
@@ -163,7 +166,7 @@ python -B -m unittest discover -s tests -v
 | `GET` | `/api/brochures` | Lists processed brochure history ordered by `UploadDate DESC`. |
 | `DELETE` | `/api/brochures/{brochure_id}` | Deletes a brochure record by numeric ID. |
 | `GET` | `/api/products` | Lists saved brochure products ordered by `CreatedDate DESC`. |
-| `GET` | `/api/products/{id_or_slug}` | Fetches a product by numeric `Products.Id`, `Products.Slug`, or fallback `B2BProducts.Slug`. |
+| `GET` | `/api/products/{id_or_slug}` | Fetches a product from `Products` by numeric `Id` or `Slug`. |
 | `POST` | `/api/products` | Saves/deduplicates extracted products (`{"products": [...]}`) to `Products` (`201 Created`) and triggers Search AI local-product index refresh. |
 | `PATCH` | `/api/products/{product_id}` | Replaces a product's `Images` array (up to 5 URLs). |
 | `DELETE` | `/api/products/{product_id}` | Deletes a saved product by numeric ID and triggers Search AI local-product index refresh. |

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import json
+import os
 import sys
 import tempfile
 import types
@@ -102,6 +104,135 @@ class GroqErrorSanitizationTests(unittest.IsolatedAsyncioTestCase):
             await ai_structure._process_chunk(client, "some OCR text", "test-key")
 
         self.assertNotIn("secret-like-provider-response-body", str(raised.exception))
+
+    async def test_configurable_url_model_and_page_delay(self):
+        ok_response = MagicMock()
+        ok_response.status_code = 200
+        ok_response.json.return_value = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "products": [
+                                    {
+                                        "title": "Widget A",
+                                        "model": "W-1",
+                                        "category": "General",
+                                        "description": "Desc",
+                                        "price": "100",
+                                        "specifications": {},
+                                        "features": [],
+                                        "pages": [1],
+                                        "imageRegion": "center",
+                                    }
+                                ]
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+        client = MagicMock()
+        client.post = AsyncMock(return_value=ok_response)
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=False)
+
+        raw_text = (
+            "--- PAGE 1 ---\n"
+            + ("Product details for page one catalog listing. " * 2)
+            + "\n--- PAGE 2 ---\n"
+            + ("Product details for page two catalog listing. " * 2)
+        )
+        env = {
+            "GROQ_API_KEY": "test-key",
+            "GROQ_API_URL": "https://custom.groq.example/v1/chat/completions",
+            "GROQ_MODEL": "custom/model-v2",
+            "GROQ_PAGE_DELAY_SEC": "0.15",
+        }
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch.object(ai_structure.httpx, "AsyncClient", return_value=client),
+            patch.object(ai_structure.asyncio, "sleep", new_callable=AsyncMock) as mock_sleep,
+        ):
+            result = await ai_structure.structure_text_with_ai(raw_text)
+
+        self.assertEqual(len(result["products"]), 1)
+        self.assertEqual(client.post.await_count, 2)
+        for call in client.post.await_args_list:
+            self.assertEqual(call.args[0], "https://custom.groq.example/v1/chat/completions")
+            self.assertEqual(call.kwargs["json"]["model"], "custom/model-v2")
+        mock_sleep.assert_awaited_once_with(0.15)
+
+    async def test_rate_limit_retries_with_retry_after_and_exponential_backoff(self):
+        rate_limited = MagicMock()
+        rate_limited.status_code = 429
+        rate_limited.headers = {"Retry-After": "1.5"}
+
+        server_error = MagicMock()
+        server_error.status_code = 503
+        server_error.headers = {}
+
+        ok_response = MagicMock()
+        ok_response.status_code = 200
+        ok_response.json.return_value = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "products": [
+                                    {
+                                        "title": "Pump X",
+                                        "model": "PX-1",
+                                        "category": "Machinery",
+                                        "description": "Industrial pump",
+                                        "price": None,
+                                        "specifications": {},
+                                        "features": [],
+                                        "pages": [1],
+                                        "imageRegion": "left",
+                                    }
+                                ]
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+
+        client = MagicMock()
+        client.post = AsyncMock(side_effect=[rate_limited, server_error, ok_response])
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=False)
+
+        raw_text = "--- PAGE 1 ---\n" + ("Industrial pump technical data and specs. " * 2)
+        with (
+            patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=False),
+            patch.object(ai_structure.httpx, "AsyncClient", return_value=client),
+            patch.object(ai_structure.asyncio, "sleep", new_callable=AsyncMock) as mock_sleep,
+        ):
+            result = await ai_structure.structure_text_with_ai(raw_text)
+
+        self.assertEqual(result["products"][0]["name"], "Pump X")
+        self.assertEqual(client.post.await_count, 3)
+        self.assertEqual([call.args[0] for call in mock_sleep.await_args_list], [1.5, 2.0])
+
+    async def test_client_error_400_is_not_retried(self):
+        bad_request = MagicMock()
+        bad_request.status_code = 400
+        bad_request.headers = {}
+        client = MagicMock()
+        client.post = AsyncMock(return_value=bad_request)
+
+        with patch.object(ai_structure.asyncio, "sleep", new_callable=AsyncMock) as mock_sleep:
+            products = await ai_structure._process_page_with_retry(
+                client, "--- PAGE 1 ---\nsample", "test-key", page_index=1
+            )
+
+        self.assertEqual(products, [])
+        client.post.assert_awaited_once()
+        mock_sleep.assert_not_awaited()
 
 
 class GeneratedArtifactCleanupTests(unittest.TestCase):
